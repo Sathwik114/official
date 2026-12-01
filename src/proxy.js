@@ -6,9 +6,10 @@ export async function proxy(request) {
   const { pathname } = request.nextUrl;
 
   const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/signup');
-  const isDashboardPage = pathname.startsWith('/dashboard');
+  const isProtectedPage =
+    pathname.startsWith('/dashboard') || pathname.startsWith('/apply-leave');
 
-  if (isDashboardPage) {
+  if (isProtectedPage) {
     if (!token) {
       // Not authenticated, redirect to login
       const url = new URL('/login', request.url);
@@ -49,5 +50,5 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/login', '/signup'],
+  matcher: ['/dashboard/:path*', '/apply-leave/:path*', '/login', '/signup'],
 };

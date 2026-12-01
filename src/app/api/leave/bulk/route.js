@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getLeaveRequestById, addLeaveApproval, updateLeaveRequestStatus, updateLeaveRequestRejection } from '@/lib/leaveDb';
+import { getLeaveRequestById, addLeaveApproval, getCurrentApprovalStep, updateLeaveRequestStatus, updateLeaveRequestRejection } from '@/lib/leaveDb';
 import { getEmployeeDetails } from '@/lib/payrollDb';
 import { getUserEmail, sendMail, buildLeaveRequestEmailContent, buildLeaveApprovalNotificationEmailContent, getApprovalStatusesForEmail, getDirectApprovalsLink } from '@/lib/mail';
 import { getAuthenticatedUserId } from '@/lib/auth';
@@ -49,21 +49,23 @@ export async function POST(request) {
       }
 
       const flow = String(leaveRequest.ApprovalFlow || '').split(',').map((approver) => approver.trim()).filter(Boolean);
-      const currentStep = flow.indexOf(currentUserId);
+      const currentStep = getCurrentApprovalStep(leaveRequest, currentUserId);
       if (currentStep === -1) {
         results.push({ id, success: false, error: 'Signed-in user is not configured in the approval flow.' });
         continue;
       }
       const nextApprover = flow[currentStep + 1] || null;
 
-      await addLeaveApproval(Number(id), currentUserId, decisionValue, remarks || '', currentStep + 1);
-
       if (decisionValue === 'APPROVED') {
+        await addLeaveApproval(Number(id), currentUserId, decisionValue, remarks || '', currentStep + 1);
         await updateLeaveRequestStatus(Number(id), nextApprover || '', nextApprover ? 'PENDING' : 'APPROVED', currentUserId, currentStep + 1);
         results.push({ id, success: true, nextApprover });
 
         const approverName = (await getEmployeeDetails(currentUserId).catch(() => null))?.EmpName || currentUserId;
-        const applicantEmployee = await getEmployeeDetails(leaveRequest.ApplicantId);
+        const applicantEmployee = await getEmployeeDetails(leaveRequest.ApplicantId).catch((error) => {
+          console.error('Failed to look up leave applicant for notification:', error);
+          return null;
+        });
 
         const emailRequest = {
           applicantId: leaveRequest.ApplicantId,
@@ -141,7 +143,10 @@ export async function POST(request) {
         results.push({ id, success: true, rejected: true });
 
         const approverName = (await getEmployeeDetails(currentUserId).catch(() => null))?.EmpName || currentUserId;
-        const applicantEmployee = await getEmployeeDetails(leaveRequest.ApplicantId);
+        const applicantEmployee = await getEmployeeDetails(leaveRequest.ApplicantId).catch((error) => {
+          console.error('Failed to look up leave applicant for notification:', error);
+          return null;
+        });
 
         const emailRequest = {
           applicantId: leaveRequest.ApplicantId,

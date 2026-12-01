@@ -70,6 +70,58 @@ model LeaveApproval {
   createdAt      DateTime     @default(now())
 }
 
+model RejectedLeave {
+  id              Int       @id @default(autoincrement())
+  leaveRequestId  Int       @map("LeaveRequestId")
+  applicantId     String
+  applicantName   String?
+  department      String?
+  section         String?
+  shift           String?
+  empType         String?
+  leaveType       String
+  startDate       DateTime
+  endDate         DateTime
+  fromTime        String?
+  toTime          String?
+  capInTime       String?   @map("CAPINTIME")
+  capOutTime      String?   @map("CAPOUTTIME")
+  morningLateBy   Decimal?  @db.Decimal(18, 3) @map("MorningLateBy")
+  totalDays       Decimal   @db.Decimal(5, 2)
+  reason          String
+  relieverId      String?
+  relieverName    String?
+  contactNumber   String?
+  attachmentName  String?
+  attachmentType  String?
+  approvalFlow    String
+  currentApprover String
+  approvedBy      String?
+  approvedAt      DateTime?
+  vpAprveAt       DateTime? @map("VPAprveAt")
+  pAprveAt        DateTime? @map("PAprveAt")
+  hodApproval     String?
+  hodStatus       String?
+  hodRejectId     String?   @map("HodRejectId")
+  hodRejectReason String?   @map("HodRejectReason")
+  cccApproval     String?
+  cccStatus       String?
+  cccRejectId     String?   @map("CccRejectId")
+  cccRejectReason String?   @map("CccRejectReason")
+  hrApproval      String?
+  hrStatus        String?
+  status          String    @default("REJECTED")
+  rejectedBy      String?
+  rejectionReason String?
+  rejectedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  tranId          BigInt?   @map("TranId")
+  tranDate        DateTime? @map("TranDate")
+
+  @@map("Rejected_Leaves")
+}
+
 model LeaveRoleMember {
   id             Int      @id @default(autoincrement()) @map("Id")
   roleCode       String   @map("RoleCode")

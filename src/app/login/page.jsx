@@ -74,6 +74,7 @@ export default function Login() {
 
       setLoginSucceeded(true);
       setFormData({ username: '', password: '' });
+      window.sessionStorage.setItem('leave-app-auth-tab', '1');
 
       const redirectPath = data.redirectPath || '/dashboard';
 

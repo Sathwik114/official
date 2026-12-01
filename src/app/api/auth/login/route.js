@@ -151,7 +151,7 @@ export async function POST(request) {
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
-      .setExpirationTime('2h')
+    .setExpirationTime('5m')
       .sign(secret);
 
     const requestUrl = new URL(request.url);
@@ -177,7 +177,7 @@ export async function POST(request) {
       secure: secureCookie,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 2,
+      maxAge: 5 * 60,
     });
 
     return response;

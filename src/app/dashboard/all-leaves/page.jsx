@@ -54,6 +54,29 @@ export default async function AllLeavesPage({ searchParams }) {
     redirect('/dashboard');
   }
 
+  const params = await searchParams;
+  const now = new Date();
+  const selectedYear = params?.year || '2026';
+  const monthParam = params?.month;
+  const selectedMonth =
+    monthParam === undefined ? String(now.getMonth() + 1)
+    : monthParam === 'all' ? ''
+    : monthParam;
+
+  if (!params?.year || monthParam === undefined) {
+    const canonicalParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params || {})) {
+      if (Array.isArray(value)) {
+        value.forEach((item) => canonicalParams.append(key, String(item)));
+      } else if (value !== undefined) {
+        canonicalParams.set(key, String(value));
+      }
+    }
+    canonicalParams.set('year', String(selectedYear));
+    canonicalParams.set('month', monthParam === undefined ? String(now.getMonth() + 1) : String(monthParam));
+    redirect(`/dashboard/all-leaves?${canonicalParams.toString()}`);
+  }
+
   let leaves = [];
   try {
     const applicantIds = await getLeaveApprovalApplicantIds();
@@ -119,21 +142,10 @@ export default async function AllLeavesPage({ searchParams }) {
     leaves = [];
   }
 
-  // Next.js 15: searchParams is async
-  const params = await searchParams;
-  const now = new Date();
-  const selectedYear = params?.year || '2026'; // default year
-
   // 'month' distinguishes three states:
   //  - param absent            -> default to current month
   //  - param === 'all'         -> show all months (no filter)
   //  - param is a number 1-12  -> filter to that month
-  const monthParam = params?.month;
-  const selectedMonth =
-    monthParam === undefined ? String(now.getMonth() + 1)
-    : monthParam === 'all' ? ''
-    : monthParam;
-
   const selectedLeaveType = params?.leaveType || '';
 
   // Apply year/month/leaveType filters based on StartDate

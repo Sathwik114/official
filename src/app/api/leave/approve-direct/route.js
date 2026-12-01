@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   addLeaveApproval,
   addCurrentEmployeeDepartmentAndSection,
+  getCurrentApprovalStep,
   getApprovedRequestsForApprover,
   getLeaveRequestById,
   getPendingApprovalsForUser,
@@ -136,7 +137,7 @@ export async function POST(request) {
       }
 
       const flow = String(leaveRequest.ApprovalFlow || '').split(',').map((id) => id.trim()).filter(Boolean);
-      const currentStep = flow.indexOf(approverId);
+      const currentStep = getCurrentApprovalStep(leaveRequest, approverId);
       if (currentStep === -1) {
         results.push({ id: leaveRequestId, success: false, error: 'Approver is not configured for this request.' });
         continue;
@@ -153,7 +154,6 @@ export async function POST(request) {
           currentStep + 1
         );
       } else {
-        await addLeaveApproval(leaveRequestId, approverId, decisionValue, rejectionReason, currentStep + 1);
         await updateLeaveRequestRejection(leaveRequestId, approverId, rejectionReason, currentStep + 1);
       }
 
@@ -226,7 +226,13 @@ export async function POST(request) {
       results.push({ id: leaveRequestId, success: true, nextApprover: nextApprover || null });
     } catch (error) {
       console.error(`Direct approval failed for leave request ${leaveRequestId}:`, error);
-      results.push({ id: leaveRequestId, success: false, error: 'Unable to process this leave request.' });
+      results.push({
+        id: leaveRequestId,
+        success: false,
+        error: process.env.NODE_ENV === 'development'
+          ? error.message
+          : 'Unable to process this leave request.',
+      });
     }
   }
 

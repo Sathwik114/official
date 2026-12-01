@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 
-export async function POST() {
+export async function POST(request) {
   try {
     const response = NextResponse.json(
       { message: 'Logged out successfully' },
       { status: 200 }
     );
 
-    const secureCookie = process.env.NODE_ENV === 'production' && false;
+    const requestUrl = new URL(request.url);
+    const secureCookie = requestUrl.protocol === 'https:' && process.env.NODE_ENV === 'production';
 
     // Clear the auth cookie by setting maxAge to 0 and path to '/'
     response.cookies.set({

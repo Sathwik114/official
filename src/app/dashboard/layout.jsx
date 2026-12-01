@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import * as jose from 'jose';
 import LogoutButton from './LogoutButton';
 import DashboardNavLink from './DashboardNavLink';
+import SessionManager from './SessionManager';
 import {
   getLeaveRoleRules,
   isCccUser,
@@ -50,59 +51,67 @@ export default async function DashboardLayout({ children }) {
   const showMyLeavesLink = !isCCC && !isHr && (isMfApplicant || isAdmApplicant || isVipApplicant || isApprover);
   const showPendingLeavesLink = isHr;
   const showAllLeavesLink = isHr;
+  const showRejectedLeavesLink = isHr;
 
   return (
-    <div className="dashboardShell">
-      <nav className="dashboardNavbar">
-        <div className="dashboardNavBrand">
-          <span className="dashboardNavBrandMark">GTI</span>
-          <span className="dashboardNavBrandText">HOD&apos;s Leave Management System</span>
-        </div>
-
-        <div className="dashboardNavRight">
-          <div className="dashboardNavLinks">
-
-            {showApplyLeaveLink && (
-              <DashboardNavLink href="/apply-leave">
-                <span className="navIcon">📝</span> Apply for a Leave
-              </DashboardNavLink>
-            )}
-            {showApproveLink && (
-              <DashboardNavLink href="/dashboard/leave-approvals">
-                <span className="navIcon">✅</span> Approve a Leave
-              </DashboardNavLink>
-            )}
-            {showMonitorHodLink && (
-              <DashboardNavLink href="/dashboard/monitor-hod">
-                <span className="navIcon">📊</span> Monitor HOD&apos;s Attendance
-              </DashboardNavLink>
-            )}
-            {showMyLeavesLink && (
-              <DashboardNavLink href="/dashboard/my-leaves">
-                <span className="navIcon">📋</span> My Leaves
-              </DashboardNavLink>
-            )}
-            {showMyAttendanceLink && (
-              <DashboardNavLink href="/dashboard/my-attendance">
-                <span className="navIcon">🕒</span> My Attendance
-              </DashboardNavLink>
-            )}
-            {showPendingLeavesLink && (
-              <DashboardNavLink href="/dashboard/pending-leaves">
-                <span className="navIcon">📥</span> Track Pending Leave Status
-              </DashboardNavLink>
-            )}
-            {showAllLeavesLink && (
-              <DashboardNavLink href="/dashboard/all-leaves">
-                <span className="navIcon">📂</span> All Leaves
-              </DashboardNavLink>
-            )}
+    <SessionManager>
+      <div className="dashboardShell">
+        <nav className="dashboardNavbar">
+          <div className="dashboardNavBrand">
+            <span className="dashboardNavBrandMark">GTI</span>
+            <span className="dashboardNavBrandText">HOD&apos;s Leave Management System</span>
           </div>
-          <span className="dashboardNavDivider" />
-          <LogoutButton />
-        </div>
-      </nav>
-      {children}
-    </div>
+
+          <div className="dashboardNavRight">
+            <div className="dashboardNavLinks">
+              {showApplyLeaveLink && (
+                <DashboardNavLink href="/apply-leave">
+                  <span className="navIcon">📝</span> Apply for a Leave
+                </DashboardNavLink>
+              )}
+              {showApproveLink && (
+                <DashboardNavLink href="/dashboard/leave-approvals">
+                  <span className="navIcon">✅</span> Approve a Leave
+                </DashboardNavLink>
+              )}
+              {showMonitorHodLink && (
+                <DashboardNavLink href="/dashboard/monitor-hod">
+                  <span className="navIcon">📊</span> Monitor HOD&apos;s Attendance
+                </DashboardNavLink>
+              )}
+              {showMyLeavesLink && (
+                <DashboardNavLink href="/dashboard/my-leaves">
+                  <span className="navIcon">📋</span> My Leaves
+                </DashboardNavLink>
+              )}
+              {showMyAttendanceLink && (
+                <DashboardNavLink href="/dashboard/my-attendance">
+                  <span className="navIcon">🕒</span> My Attendance
+                </DashboardNavLink>
+              )}
+              {showPendingLeavesLink && (
+                <DashboardNavLink href="/dashboard/pending-leaves">
+                  <span className="navIcon">🎯</span> Track Pending Leave Status
+                </DashboardNavLink>
+              )}
+              {showRejectedLeavesLink && (
+                <DashboardNavLink href="/dashboard/rejected-leaves">
+                  <span className="navIcon">❌</span> Rejected Leaves
+                </DashboardNavLink>
+              )}
+              {showAllLeavesLink && (
+                <DashboardNavLink href="/dashboard/all-leaves">
+                  <span className="navIcon">📂</span> All Leaves
+                </DashboardNavLink>
+              )}
+              
+            </div>
+            <span className="dashboardNavDivider" />
+            <LogoutButton />
+          </div>
+        </nav>
+        {children}
+      </div>
+    </SessionManager>
   );
 }

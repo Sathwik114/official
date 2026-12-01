@@ -1,0 +1,312 @@
+.allLeavesContainer {
+  padding: 24px;
+}
+
+.allLeavesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.allLeavesTitle {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.allLeavesFilters {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 0 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.filterGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.filterGroup label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #444;
+}
+.allLeavesEmptyCell {
+  text-align: center;
+  padding: 24px 12px;
+  color: #777;
+  font-style: italic;
+}
+
+.columnFilterSelect {
+  font-size: 0.72rem;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  background: #fff;
+  cursor: pointer;
+  max-width: 115px;
+}
+
+.filterGroup .columnFilterSelect {
+  min-width: 155px;
+}
+
+.filterGroup select,
+.filterGroup input {
+  padding: 6px 8px;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  min-width: 105px;
+  background-color: #fff;
+}
+
+.filterGroup input {
+  width: 90px;
+  min-width: 90px;
+}
+
+.filterGroup select#month {
+  min-width: 115px;
+}
+
+.filterGroup input:focus,
+.filterGroup select:focus {
+  outline: none;
+  border-color: #2563eb;
+}
+
+.allLeavesDownloadButton {
+  margin-left: auto;
+  padding: 7px 12px;
+  background-color: #10b981;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  height: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.allLeavesDownloadButton:hover:not(:disabled) {
+  background-color: #0ea371;
+}
+
+.allLeavesDownloadButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.allLeavesEmpty {
+  color: #666;
+}
+
+.allLeavesTableWrapper {
+  width: 100%;
+  max-width: 100%;
+  max-height: 520px;
+  overflow-x: scroll;
+  overflow-y: scroll;
+  border: 1px solid #e0e0e0;
+  scrollbar-width: thin;
+  scrollbar-color: #9ca3af #f1f1f1;
+  -ms-overflow-style: auto;
+}
+
+@media (max-width: 1100px) {
+  .allLeavesHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .allLeavesFilters {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+}
+
+.allLeavesTableWrapper::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+  height: 6px;
+}
+
+.allLeavesTableWrapper::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.allLeavesTableWrapper::-webkit-scrollbar-thumb {
+  background: #9ca3af;
+  border: 1px solid #f1f1f1;
+  border-radius: 6px;
+}
+
+.allLeavesTableWrapper::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
+}
+
+.allLeavesTable {
+  width: max(100%, 2100px);
+  table-layout: auto;
+  border-collapse: collapse;
+}
+
+.allLeavesTable th:nth-child(1),
+.allLeavesTable td:nth-child(1) {
+  width: 55px;
+}
+
+.allLeavesTable th:nth-child(2),
+.allLeavesTable td:nth-child(2) {
+  width: 105px;
+}
+
+.allLeavesTable th:nth-child(3),
+.allLeavesTable td:nth-child(3) {
+  width: 155px;
+}
+
+.allLeavesTable th:nth-child(4),
+.allLeavesTable td:nth-child(4),
+.allLeavesTable th:nth-child(5),
+.allLeavesTable td:nth-child(5) {
+  width: 120px;
+}
+
+.allLeavesTable th:nth-child(6),
+.allLeavesTable td:nth-child(6),
+.allLeavesTable th:nth-child(7),
+.allLeavesTable td:nth-child(7) {
+  width: 110px;
+}
+
+.allLeavesTable th:nth-child(8),
+.allLeavesTable td:nth-child(8),
+.allLeavesTable th:nth-child(9),
+.allLeavesTable td:nth-child(9) {
+  width: 100px;
+}
+
+.allLeavesTable th:nth-child(10),
+.allLeavesTable td:nth-child(10) {
+  width: 110px;
+}
+
+.allLeavesTable th:nth-child(11),
+.allLeavesTable td:nth-child(11) {
+  width: 110px;
+}
+
+.allLeavesTable th:nth-child(12),
+.allLeavesTable td:nth-child(12) {
+  width: 135px;
+}
+
+.allLeavesTable th:nth-child(13),
+.allLeavesTable td:nth-child(13) {
+  width: 110px;
+}
+
+.allLeavesTable th:nth-child(14),
+.allLeavesTable td:nth-child(14) {
+  width: 220px;
+}
+
+.allLeavesTable th:nth-child(15),
+.allLeavesTable td:nth-child(15) {
+  width: 140px;
+}
+
+.allLeavesTable th:nth-child(16),
+.allLeavesTable td:nth-child(16) {
+  width: 220px;
+}
+
+.allLeavesTable th:nth-child(17),
+.allLeavesTable td:nth-child(17) {
+  width: 170px;
+}
+
+.allLeavesTable th,
+.allLeavesTable td {
+  border: 1px solid #e0e0e0;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.allLeavesTable th:nth-child(-n+13),
+.allLeavesTable td:nth-child(-n+13),
+.allLeavesTable th:nth-child(15),
+.allLeavesTable td:nth-child(15),
+.allLeavesTable th:nth-child(17),
+.allLeavesTable td:nth-child(17) {
+  text-align: center;
+}
+
+.allLeavesTable tbody tr {
+  height: 36px;
+  cursor: pointer;
+}
+
+.allLeavesTable tbody td {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.allLeavesTable tbody tr.allLeavesSelectedRow > td {
+  background-color: #dbeafe;
+}
+
+.allLeavesTable tbody tr.allLeavesSelectedRow:hover > td {
+  background-color: #bfdbfe;
+}
+
+.allLeavesTable tbody tr:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.allLeavesReasonCell {
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+.allLeavesReasonText {
+  white-space: nowrap;
+}
+
+.allLeavesTable th {
+  background-color: #073b69;
+  color: #ffffff;
+  border-color: #15598b;
+  font-weight: 700;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.viewFormLink {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.viewFormLink:hover {
+  text-decoration: underline;
+}

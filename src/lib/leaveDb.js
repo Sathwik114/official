@@ -365,27 +365,6 @@ export async function ensureLeaveTables() {
     IF EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'LeaveApprovals' AND COLUMN_NAME = 'ApproverId' AND DATA_TYPE <> 'nvarchar')
       ALTER TABLE dbo.LeaveApprovals ALTER COLUMN ApproverId NVARCHAR(100) NOT NULL;
 
-    IF OBJECT_ID(N'dbo.ApprovalTimings', N'U') IS NULL
-    BEGIN
-      CREATE TABLE dbo.ApprovalTimings (
-        LeaveRequestId INT NOT NULL PRIMARY KEY,
-        TranId BIGINT NULL,
-        EmpCode NVARCHAR(100) NOT NULL,
-        EmpName NVARCHAR(200) NULL,
-        LeaveType NVARCHAR(100) NOT NULL,
-        StartDate DATETIME NOT NULL,
-        EndDate DATETIME NOT NULL,
-        Reason NVARCHAR(MAX) NOT NULL,
-        Department NVARCHAR(200) NULL,
-        Section NVARCHAR(200) NULL,
-        VicePresidentApproveStatus NVARCHAR(50) NOT NULL DEFAULT 'Pending',
-        VicePresidentApprovedAt DATETIME NULL,
-        PresidentStatus NVARCHAR(50) NOT NULL DEFAULT 'Pending',
-        PresidentApprovedAt DATETIME NULL,
-        CreatedAt DATETIME NOT NULL DEFAULT GETDATE()
-      );
-    END;
-
     IF OBJECT_ID(N'dbo.DirectApprovalTokens', N'U') IS NULL
     BEGIN
       CREATE TABLE dbo.DirectApprovalTokens (
@@ -461,6 +440,59 @@ export async function ensureLeaveTables() {
         HrApproval NVARCHAR(100) NULL,
         HrStatus NVARCHAR(50) NULL,
         Status NVARCHAR(50) NOT NULL DEFAULT 'PENDING',
+        CreatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+        UpdatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+        TranId BIGINT NULL,
+        TranDate DATETIME NULL
+      );
+    END;
+
+    IF OBJECT_ID(N'dbo.Rejected_Leaves', N'U') IS NULL
+    BEGIN
+      CREATE TABLE dbo.Rejected_Leaves (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        LeaveRequestId INT NOT NULL,
+        ApplicantId NVARCHAR(100) NOT NULL,
+        ApplicantName NVARCHAR(200) NULL,
+        Department NVARCHAR(100) NULL,
+        Section NVARCHAR(100) NULL,
+        Shift NVARCHAR(100) NULL,
+        EmpType NVARCHAR(100) NULL,
+        LeaveType NVARCHAR(100) NOT NULL,
+        StartDate DATETIME NOT NULL,
+        EndDate DATETIME NOT NULL,
+        FromTime NVARCHAR(20) NULL,
+        ToTime NVARCHAR(20) NULL,
+        CAPINTIME NVARCHAR(100) NULL,
+        CAPOUTTIME NVARCHAR(100) NULL,
+        MorningLateBy DECIMAL(18,3) NULL,
+        TotalDays DECIMAL(5,2) NOT NULL,
+        Reason NVARCHAR(MAX) NOT NULL,
+        RelieverId NVARCHAR(100) NULL,
+        RelieverName NVARCHAR(200) NULL,
+        ContactNumber NVARCHAR(100) NULL,
+        AttachmentName NVARCHAR(255) NULL,
+        AttachmentType NVARCHAR(100) NULL,
+        ApprovalFlow NVARCHAR(500) NOT NULL,
+        CurrentApprover NVARCHAR(100) NOT NULL,
+        ApprovedBy NVARCHAR(100) NULL,
+        ApprovedAt DATETIME NULL,
+        VPAprveAt DATETIME NULL,
+        PAprveAt DATETIME NULL,
+        HodApproval NVARCHAR(100) NULL,
+        HodStatus NVARCHAR(50) NULL,
+        HodRejectId NVARCHAR(100) NULL,
+        HodRejectReason NVARCHAR(MAX) NULL,
+        CccApproval NVARCHAR(100) NULL,
+        CccStatus NVARCHAR(50) NULL,
+        CccRejectId NVARCHAR(100) NULL,
+        CccRejectReason NVARCHAR(MAX) NULL,
+        HrApproval NVARCHAR(100) NULL,
+        HrStatus NVARCHAR(50) NULL,
+        Status NVARCHAR(50) NOT NULL DEFAULT 'REJECTED',
+        RejectedBy NVARCHAR(100) NULL,
+        RejectionReason NVARCHAR(MAX) NULL,
+        RejectedAt DATETIME NULL,
         CreatedAt DATETIME NOT NULL DEFAULT GETDATE(),
         UpdatedAt DATETIME NOT NULL DEFAULT GETDATE(),
         TranId BIGINT NULL,
@@ -702,11 +734,7 @@ async function syncAcceptedLeaveRequestToArchive(leaveRequestId) {
           TranDate
         FROM dbo.LeaveRequests
         WHERE Id = @LeaveRequestId
-          AND (
-            LOWER(COALESCE(CccStatus, '')) = 'accept'
-            OR LOWER(COALESCE(HodStatus, '')) = 'rejected'
-            OR LOWER(COALESCE(CccStatus, '')) = 'rejected'
-          );
+          AND LOWER(COALESCE(CccStatus, '')) = 'accept';
       END;
     `);
 }
@@ -961,6 +989,26 @@ export async function addLeaveApproval(leaveRequestId, approverId, decision, rem
     `);
 }
 
+export function getCurrentApprovalStep(leaveRequest, approverId) {
+  const flow = String(leaveRequest?.ApprovalFlow || '')
+    .split(',')
+    .map((approver) => approver.trim())
+    .filter(Boolean);
+  const normalizedApproverId = String(approverId || '').trim();
+  const completedStatuses = new Set(['ACCEPT', 'ACCEPTED', 'APPROVED', 'REJECTED']);
+
+  return flow.findIndex((approver, index) => {
+    if (approver !== normalizedApproverId) return false;
+
+    const stageStatus = index === 0
+      ? leaveRequest.HodStatus
+      : index === 1
+        ? leaveRequest.CccStatus
+        : null;
+    return !completedStatuses.has(String(stageStatus || '').trim().toUpperCase());
+  });
+}
+
 export async function updateLeaveRequestStatus(leaveRequestId, currentApprover, status, approvedBy = null, stepNumber = 0) {
   await ensureLeaveTables();
   const pool = await getPool();
@@ -998,20 +1046,6 @@ export async function updateLeaveRequestStatus(leaveRequestId, currentApprover, 
           UpdatedAt = GETDATE()
       OUTPUT DELETED.Status AS PreviousStatus, INSERTED.Status AS NewStatus, INSERTED.CccStatus AS UpdatedCccStatus, INSERTED.ApplicantId, INSERTED.LeaveType, INSERTED.TotalDays
       WHERE Id = @LeaveRequestId;
-
-      IF @ApprovedBy IS NOT NULL AND @ApprovedBy <> '' AND @StepNumber = 1
-      BEGIN
-        UPDATE dbo.ApprovalTimings
-        SET VicePresidentApproveStatus = 'Accept'
-        WHERE LeaveRequestId = @LeaveRequestId;
-      END;
-
-      IF @ApprovedBy IS NOT NULL AND @ApprovedBy <> '' AND @StepNumber = 2
-      BEGIN
-        UPDATE dbo.ApprovalTimings
-        SET PresidentStatus = 'Accept'
-        WHERE LeaveRequestId = @LeaveRequestId;
-      END;
     `);
 
   const row = result.recordset[0];
@@ -1026,46 +1060,104 @@ export async function updateLeaveRequestStatus(leaveRequestId, currentApprover, 
 export async function updateLeaveRequestRejection(leaveRequestId, rejectedBy, reason, stepNumber = 0) {
   await ensureLeaveTables();
   const pool = await getPool();
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin();
 
-  await pool.request()
-    .input('LeaveRequestId', sql.Int, leaveRequestId)
-    .input('RejectedBy', sql.NVarChar, rejectedBy || '')
-    .input('RejectionReason', sql.NVarChar, reason || '')
-    .input('StepNumber', sql.Int, stepNumber)
-    .query(`
-      UPDATE dbo.LeaveRequests
-      SET RejectedBy = @RejectedBy,
-          RejectionReason = @RejectionReason,
-          RejectedAt = CASE WHEN RejectedAt IS NULL THEN GETDATE() ELSE RejectedAt END,
-          HodApproval = CASE WHEN @StepNumber = 1 THEN @RejectedBy ELSE HodApproval END,
-          HodStatus = CASE WHEN @StepNumber = 1 THEN 'REJECTED' ELSE HodStatus END,
-          HodRejectId = CASE WHEN @StepNumber = 1 THEN @RejectedBy ELSE HodRejectId END,
-          HodRejectReason = CASE WHEN @StepNumber = 1 THEN @RejectionReason ELSE HodRejectReason END,
-          CccApproval = CASE WHEN @StepNumber = 2 THEN @RejectedBy ELSE CccApproval END,
-          CccStatus = CASE WHEN @StepNumber = 2 THEN 'REJECTED' ELSE CccStatus END,
-          CccRejectId = CASE WHEN @StepNumber = 2 THEN @RejectedBy ELSE CccRejectId END,
-          CccRejectReason = CASE WHEN @StepNumber = 2 THEN @RejectionReason ELSE CccRejectReason END,
-          Status = 'REJECTED',
-          CurrentApprover = '',
-          UpdatedAt = GETDATE()
-      WHERE Id = @LeaveRequestId;
+  try {
+    await transaction.request()
+      .input('LeaveRequestId', sql.Int, leaveRequestId)
+      .input('RejectedBy', sql.NVarChar, rejectedBy || '')
+      .input('RejectionReason', sql.NVarChar(sql.MAX), reason || '')
+      .input('StepNumber', sql.Int, stepNumber)
+      .query(`
+        UPDATE dbo.LeaveRequests
+        SET RejectedBy = @RejectedBy,
+            RejectionReason = @RejectionReason,
+            RejectedAt = CASE WHEN RejectedAt IS NULL THEN GETDATE() ELSE RejectedAt END,
+            HodApproval = CASE WHEN @StepNumber = 1 THEN @RejectedBy ELSE HodApproval END,
+            HodStatus = CASE WHEN @StepNumber = 1 THEN 'REJECTED' ELSE HodStatus END,
+            HodRejectId = CASE WHEN @StepNumber = 1 THEN @RejectedBy ELSE HodRejectId END,
+            HodRejectReason = CASE WHEN @StepNumber = 1 THEN @RejectionReason ELSE HodRejectReason END,
+            CccApproval = CASE WHEN @StepNumber = 2 THEN @RejectedBy ELSE CccApproval END,
+            CccStatus = CASE WHEN @StepNumber = 2 THEN 'REJECTED' ELSE CccStatus END,
+            CccRejectId = CASE WHEN @StepNumber = 2 THEN @RejectedBy ELSE CccRejectId END,
+            CccRejectReason = CASE WHEN @StepNumber = 2 THEN @RejectionReason ELSE CccRejectReason END,
+            Status = 'REJECTED',
+            CurrentApprover = '',
+            UpdatedAt = GETDATE()
+        WHERE Id = @LeaveRequestId;
 
-      IF @StepNumber = 1
-      BEGIN
-        UPDATE dbo.ApprovalTimings
-        SET VicePresidentApproveStatus = 'Rejected'
-        WHERE LeaveRequestId = @LeaveRequestId;
-      END;
+        IF @@ROWCOUNT = 0
+        BEGIN
+          RAISERROR('Leave request was not found during rejection.', 16, 1);
+          RETURN;
+        END;
+      `);
 
-      IF @StepNumber = 2
-      BEGIN
-        UPDATE dbo.ApprovalTimings
-        SET PresidentStatus = 'Rejected'
-        WHERE LeaveRequestId = @LeaveRequestId;
-      END;
-    `);
+    await transaction.request()
+      .input('LeaveRequestId', sql.Int, leaveRequestId)
+      .input('ApproverId', sql.NVarChar, rejectedBy || '')
+      .input('Decision', sql.NVarChar, 'REJECTED')
+      .input('Remarks', sql.NVarChar(sql.MAX), reason || '')
+      .input('StepNumber', sql.Int, stepNumber)
+      .query(`
+        INSERT INTO dbo.LeaveApprovals (LeaveRequestId, ApproverId, Decision, Remarks, StepNumber)
+        VALUES (@LeaveRequestId, @ApproverId, @Decision, @Remarks, @StepNumber);
+      `);
 
-  await syncAcceptedLeaveRequestToArchive(leaveRequestId);
+    await transaction.request()
+      .input('LeaveRequestId', sql.Int, leaveRequestId)
+      .query(`
+        IF NOT EXISTS (SELECT 1 FROM dbo.Rejected_Leaves WHERE LeaveRequestId = @LeaveRequestId)
+        BEGIN
+          INSERT INTO dbo.Rejected_Leaves (
+            LeaveRequestId, ApplicantId, ApplicantName, Department, Section, Shift, EmpType,
+            LeaveType, StartDate, EndDate, FromTime, ToTime, CAPINTIME, CAPOUTTIME, MorningLateBy,
+            TotalDays, Reason, RelieverId, RelieverName, ContactNumber, AttachmentName, AttachmentType,
+            ApprovalFlow, CurrentApprover, ApprovedBy, ApprovedAt, VPAprveAt, PAprveAt,
+            HodApproval, HodStatus, HodRejectId, HodRejectReason,
+            CccApproval, CccStatus, CccRejectId, CccRejectReason,
+            HrApproval, HrStatus, Status, RejectedBy, RejectionReason, RejectedAt,
+            CreatedAt, UpdatedAt, TranId, TranDate
+          )
+          SELECT
+            Id, ApplicantId, ApplicantName, Department, Section, Shift, EmpType,
+            LeaveType, StartDate, EndDate, FromTime, ToTime, CAPINTIME, CAPOUTTIME, MorningLateBy,
+            TotalDays, Reason, RelieverId, RelieverName, ContactNumber, AttachmentName, AttachmentType,
+            ApprovalFlow, CurrentApprover, ApprovedBy, ApprovedAt, VPAprveAt, PAprveAt,
+            HodApproval, HodStatus, HodRejectId, HodRejectReason,
+            CccApproval, CccStatus, CccRejectId, CccRejectReason,
+            HrApproval, HrStatus, Status, RejectedBy, RejectionReason, RejectedAt,
+            ISNULL(CreatedAt, GETDATE()), ISNULL(UpdatedAt, GETDATE()), TranId, TranDate
+          FROM dbo.LeaveRequests
+          WHERE Id = @LeaveRequestId;
+        END;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.Rejected_Leaves WHERE LeaveRequestId = @LeaveRequestId)
+        BEGIN
+          RAISERROR('Rejected leave was not saved; the leave request was retained.', 16, 1);
+          RETURN;
+        END;
+
+        DELETE FROM dbo.LeaveRequests
+        WHERE Id = @LeaveRequestId;
+
+        IF @@ROWCOUNT = 0
+        BEGIN
+          RAISERROR('Leave request was not deleted after being saved as rejected.', 16, 1);
+          RETURN;
+        END;
+      `);
+
+    await transaction.commit();
+  } catch (error) {
+    try {
+      await transaction.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back rejected leave transaction:', rollbackError);
+    }
+    throw error;
+  }
 }
 
 export async function getLeaveRequestById(leaveRequestId) {
@@ -1422,6 +1514,42 @@ export async function getAllLeaveRequestsArchive(applicantIds = []) {
       AND Status <> 'REJECTED'
       AND Id NOT IN (SELECT LeaveRequestId FROM dbo.AllLeaveRequests WHERE LeaveRequestId IS NOT NULL)
     ORDER BY StartDate DESC;
+  `);
+
+  return result.recordset || [];
+}
+
+export async function getAllRejectedLeaves() {
+  await ensureLeaveTables();
+  const pool = await getPool();
+  const result = await pool.request().query(`
+    SELECT
+      Id,
+      LeaveRequestId,
+      ApplicantId,
+      ApplicantName,
+      Department,
+      Section,
+      StartDate,
+      EndDate,
+      FromTime,
+      ToTime,
+      LeaveType,
+      Reason,
+      Status,
+      HodStatus,
+      CccStatus,
+      RejectedBy,
+      RejectionReason,
+      RejectedAt,
+      AttachmentName,
+      CASE WHEN NULLIF(LTRIM(RTRIM(CAST(AttachmentName AS NVARCHAR(MAX)))), '') IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS HasAttachment,
+      TranId,
+      TranDate,
+      CreatedAt,
+      UpdatedAt
+    FROM dbo.Rejected_Leaves
+    ORDER BY COALESCE(RejectedAt, UpdatedAt, CreatedAt) DESC, Id DESC;
   `);
 
   return result.recordset || [];

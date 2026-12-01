@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addLeaveApproval, getLeaveRequestById, updateLeaveRequestRejection, updateLeaveRequestStatus } from '@/lib/leaveDb';
+import { addLeaveApproval, getCurrentApprovalStep, getLeaveRequestById, updateLeaveRequestRejection, updateLeaveRequestStatus } from '@/lib/leaveDb';
 import { getEmployeeDetails } from '@/lib/payrollDb';
 import { getUserEmail, sendMail, buildLeaveRequestEmailContent, buildLeaveApprovalNotificationEmailContent, getApprovalStatusesForEmail, getDirectApprovalsLink } from '@/lib/mail';
 import { getAuthenticatedUserId } from '@/lib/auth';
@@ -36,7 +36,7 @@ export async function POST(request, { params }) {
     }
 
     const flow = String(leaveRequest.ApprovalFlow || '').split(',').map((approver) => approver.trim()).filter(Boolean);
-    const currentStep = flow.indexOf(currentUserId);
+    const currentStep = getCurrentApprovalStep(leaveRequest, currentUserId);
     const nextApprover = flow[currentStep + 1] || null;
 
     if (currentStep === -1) {
@@ -52,10 +52,10 @@ export async function POST(request, { params }) {
     }
 
     const approvedBy = currentUserId;
-    await addLeaveApproval(leaveRequestId, approvedBy, decisionValue, remarks || '', currentStep + 1);
     if (decisionValue === 'REJECTED') {
       await updateLeaveRequestRejection(leaveRequestId, approvedBy, remarks || '', currentStep + 1);
     } else {
+      await addLeaveApproval(leaveRequestId, approvedBy, decisionValue, remarks || '', currentStep + 1);
       await updateLeaveRequestStatus(
         leaveRequestId,
         nextApprover || '',
@@ -66,7 +66,10 @@ export async function POST(request, { params }) {
     }
 
     const approverName = (await getEmployeeDetails(approvedBy).catch(() => null))?.EmpName || approvedBy;
-    const applicantEmployee = await getEmployeeDetails(leaveRequest.ApplicantId);
+    const applicantEmployee = await getEmployeeDetails(leaveRequest.ApplicantId).catch((error) => {
+      console.error('Failed to look up leave applicant for notification:', error);
+      return null;
+    });
 
     const emailRequest = {
       applicantId: leaveRequest.ApplicantId,
