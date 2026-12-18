@@ -76,13 +76,21 @@ function resolveBalanceKind(leaveType) {
   return null;
 }
 
-// TranId = ApplicantId + DDMMYYYY of submission date, stored as BIGINT.
-// e.g. applicantId '260296' submitted on 09-07-2026 -> 26029609072026
-function generateTranId(applicantId) {
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const year = String(now.getFullYear());
+// TranId = ApplicantId + DDMMYYYY of the leave start date, stored as BIGINT.
+// e.g. applicantId '260296' with start date 09-07-2026 -> 26029609072026
+function generateTranId(applicantId, startDate) {
+  if (startDate == null || startDate === '') {
+    throw new Error('A valid leave start date is required to generate TranId.');
+  }
+
+  const date = startDate instanceof Date ? startDate : new Date(startDate);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error('A valid leave start date is required to generate TranId.');
+  }
+
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const year = String(date.getUTCFullYear());
   const cleanApplicantId = String(applicantId || '').trim();
   return `${cleanApplicantId}${day}${month}${year}`;
 }
@@ -528,8 +536,8 @@ export async function ensureLeaveTables() {
           COALESCE(I.HodApproval, ''''), COALESCE(I.HodStatus, ''PENDING''),
           COALESCE(I.CccApproval, I.HodApproval, ''''),
           COALESCE(I.CccStatus, I.HodStatus, ''PENDING''),
-          ''N'', '''', ''N'', I.LeaveType, '''', I.TranDate, I.ApplicantId,
-          '''', '''', '''', I.LeaveType
+          '''', '''', ''N'', '''', I.ApplicantId, I.TranDate, I.ApplicantId,
+          ''N'', '''', '''', I.LeaveType
         FROM inserted AS I
         WHERE I.LeaveType IN
         (''EL'', ''EL/P'', ''P/EL'', ''SL'', ''LWP'', ''LWP/P'', ''P/LWP'', ''OD'');
@@ -766,7 +774,7 @@ export async function createLeaveRequest(payload) {
     }
   }
 
-  const tranId = generateTranId(payload.applicantId);
+  const tranId = generateTranId(payload.applicantId, payload.startDate);
   const tranDate = nowAsLocalDateTimeTruncated();
   const morningLateBy = String(payload.leaveType || '').replace(/\s/g, '').toLowerCase() === '1hour'
     ? await getMorningLateByForDate(payload.applicantId, payload.startDate).catch(() => null)
@@ -894,7 +902,7 @@ export async function createLeaveRequestWithInitialApproval(payload, approverId)
     }
   }
 
-  const tranId = generateTranId(payload.applicantId);
+  const tranId = generateTranId(payload.applicantId, payload.startDate);
   const tranDate = nowAsLocalDateTimeTruncated();
   const morningLateBy = String(payload.leaveType || '').replace(/\s/g, '').toLowerCase() === '1hour'
     ? await getMorningLateByForDate(payload.applicantId, payload.startDate).catch(() => null)
